@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Time Tracker</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f4; --bg3: #eeece8;
+    --text: #1a1a18; --text2: #6b6b67; --text3: #9b9b96;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+    --radius: 8px; --radius-lg: 12px;
+    --info-bg: #e6f1fb; --info-text: #0c447c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a; --bg2: #252522; --bg3: #2e2e2b;
+      --text: #f0ede8; --text2: #9b9b96; --text3: #6b6b67;
+      --border: rgba(255,255,255,0.12); --border2: rgba(255,255,255,0.22);
+      --info-bg: #0c2540; --info-text: #85b7eb;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--text); font-size: 15px; line-height: 1.6; min-height: 100vh; }
+
+  /* ── Auth screen ── */
+  #auth-screen {
+    position: fixed; inset: 0; z-index: 9999;
+    background: var(--bg3);
+    display: flex; align-items: center; justify-content: center;
+    padding: 1rem;
+  }
+  #auth-screen.hidden { display: none; }
+  .auth-card {
+    background: var(--bg); border: 0.5px solid var(--border);
+    border-radius: 16px; padding: 2.5rem 2rem;
+    width: 100%; max-width: 380px;
+    text-align: center;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.08);
+  }
+  .auth-icon { font-size: 40px; margin-bottom: 1rem; display: block; }
+  .auth-title { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+  .auth-sub { font-size: 14px; color: var(--text2); margin-bottom: 2rem; line-height: 1.5; }
+  .auth-features { text-align: left; background: var(--bg2); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 1.75rem; }
+  .auth-feature { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text2); padding: 4px 0; }
+  .auth-feature i { font-size: 16px; color: #1D9E75; }
+  .btn-google {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; padding: 11px 18px;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border2); border-radius: var(--radius);
+    font-size: 14px; font-weight: 500; cursor: pointer;
+    font-family: inherit; transition: all .15s;
+  }
+  .btn-google:hover { background: var(--bg2); }
+  .btn-google:active { transform: scale(0.98); }
+  .btn-google svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .auth-note { font-size: 11px; color: var(--text3); margin-top: 14px; }
+  #auth-loading { margin-top: 12px; font-size: 13px; color: var(--text2); display: none; }
+  #auth-error { margin-top: 12px; font-size: 13px; color: #E24B4A; display: none; background: #fcebeb; border-radius: var(--radius); padding: 8px 12px; }
+
+  /* ── Sync indicator ── */
+  #sync-status {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--bg); border: 0.5px solid var(--border);
+    border-radius: 20px; padding: 6px 14px;
+    font-size: 12px; color: var(--text2);
+    display: none; align-items: center; gap: 6px;
+    z-index: 500; box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    white-space: nowrap;
+  }
+  #sync-status.show { display: flex; }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: #1D9E75; animation: pulse 1.2s infinite; }
+  @keyframes syncSpin { to { transform: rotate(360deg); } }
+
+  /* ── Layout ── */
+  .sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: var(--bg); border-right: 0.5px solid var(--border); padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 4px; z-index: 100; }
+  .main { margin-left: 220px; padding: 2rem; max-width: 900px; }
+  .page { display: none; } .page.active { display: block; }
+
+  /* ── Sidebar nav ── */
+  .brand { font-size: 17px; font-weight: 500; color: var(--text); padding: 0 8px 1.25rem; border-bottom: 0.5px solid var(--border); margin-bottom: 8px; }
+  .brand span { color: var(--text2); font-weight: 400; font-size: 13px; display: block; margin-top: 2px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius); font-size: 14px; color: var(--text2); cursor: pointer; border: none; background: none; width: 100%; text-align: left; transition: all .15s; }
+  .nav-item:hover { background: var(--bg2); color: var(--text); }
+  .nav-item.active { background: var(--bg2); color: var(--text); font-weight: 500; }
+  .nav-item i { font-size: 18px; }
+  .nav-section { font-size: 11px; color: var(--text3); padding: 10px 12px 4px; letter-spacing: .06em; text-transform: uppercase; }
+
+  /* User profile in sidebar */
+  .user-profile { margin-top: auto; padding-top: 1rem; border-top: 0.5px solid var(--border); }
+  .user-info { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: var(--radius); }
+  .user-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: var(--bg3); }
+  .user-avatar-fallback { width: 32px; height: 32px; border-radius: 50%; background: #1D9E75; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+  .user-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .user-email { font-size: 11px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-signout { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 12px; border-radius: var(--radius); font-size: 13px; color: var(--text2); cursor: pointer; border: none; background: none; font-family: inherit; transition: all .15s; margin-top: 2px; }
+  .btn-signout:hover { background: var(--bg2); color: var(--text); }
+  .btn-signout i { font-size: 16px; }
+
+  /* ── Cards & metrics ── */
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+  .card-title { font-size: 11px; font-weight: 500; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 14px; }
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 1.25rem; }
+  .metric { background: var(--bg2); border-radius: var(--radius); padding: 14px 16px; }
+  .metric-label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+  .metric-value { font-size: 24px; font-weight: 500; }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* Page header */
+  .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 12px; }
+  .page-title { font-size: 22px; font-weight: 500; }
+  .page-subtitle { font-size: 13px; color: var(--text2); margin-top: 2px; }
+
+  /* Buttons */
+  .btn { padding: 8px 18px; font-size: 13px; font-weight: 500; cursor: pointer; border-radius: var(--radius); display: inline-flex; align-items: center; gap: 6px; transition: all .15s; }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--text); color: var(--bg); border: none; }
+  .btn-primary:hover { opacity: .85; }
+  .btn-ghost { background: none; border: 0.5px solid var(--border2); color: var(--text); }
+  .btn-ghost:hover { background: var(--bg2); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-danger { background: none; border: 0.5px solid var(--border); color: #E24B4A; }
+  .btn-danger:hover { background: #fcebeb; }
+
+  /* Forms */
+  .form-row { margin-bottom: 14px; }
+  .form-row label { display: block; font-size: 13px; color: var(--text2); margin-bottom: 5px; }
+  input[type="text"], input[type="time"], input[type="date"], select, textarea {
+    width: 100%; padding: 8px 12px; font-size: 14px; background: var(--bg); color: var(--text);
+    border: 0.5px solid var(--border2); border-radius: var(--radius); outline: none; font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--text2); box-shadow: 0 0 0 3px rgba(128,128,128,.08); }
+  textarea { resize: vertical; line-height: 1.5; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 500px) { .form-grid { grid-template-columns: 1fr; } }
+
+  /* Log entries & timeline */
+  .log-item { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+  .log-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .log-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
+  .log-body { flex: 1; min-width: 0; }
+  .log-name { font-size: 14px; font-weight: 500; }
+  .log-meta { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .log-dur { font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .cat-badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; }
+  .del-btn { background: none; border: none; cursor: pointer; padding: 4px 6px; color: var(--text3); font-size: 16px; border-radius: var(--radius); }
+  .del-btn:hover { color: #E24B4A; background: #fcebeb; }
+
+  /* Timeline */
+  .tl-item { position: relative; padding: 0 0 16px 20px; border-left: 1px solid var(--border2); }
+  .tl-item:last-child { border-left-color: transparent; padding-bottom: 0; }
+  .tl-dot { position: absolute; left: -5px; top: 5px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--bg); }
+  .tl-time { font-size: 12px; color: var(--text2); }
+  .tl-label { font-size: 14px; font-weight: 500; margin-top: 1px; }
+
+  /* Category bars */
+  .cat-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 0.5px solid var(--border); }
+  .cat-row:last-child { border-bottom: none; }
+  .cat-name { flex: 1; font-size: 14px; }
+  .cat-hrs { font-size: 13px; font-weight: 500; width: 55px; text-align: right; }
+  .cat-pct { font-size: 12px; color: var(--text2); width: 40px; text-align: right; }
+  .progress-bar { height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; margin-top: 6px; flex: 1; }
+  .progress-fill { height: 100%; border-radius: 3px; }
+
+  /* Mood */
+  .mood-picker { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .mood-btn { padding: 7px 16px; border-radius: 20px; border: 0.5px solid var(--border2); background: none; cursor: pointer; font-size: 13px; color: var(--text2); font-family: inherit; transition: all .15s; }
+  .mood-btn.selected { color: #fff; border-color: transparent; }
+  .mood-btn:hover:not(.selected) { background: var(--bg2); }
+  .mood-strip { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+  .mood-strip:last-child { border-bottom: none; }
+  .mood-note { font-size: 12px; color: var(--text2); border-left: 2px solid var(--border2); padding-left: 10px; margin: 6px 0 8px; }
+
+  /* Period tabs */
+  .period-tabs { display: flex; gap: 6px; margin-bottom: 1.25rem; }
+  .period-tab { padding: 6px 14px; font-size: 13px; border-radius: 20px; cursor: pointer; border: 0.5px solid var(--border2); background: none; color: var(--text2); font-family: inherit; transition: all .15s; }
+  .period-tab.active { background: var(--text); color: var(--bg); border-color: transparent; }
+
+  /* Live timer banner */
+  .running-banner { background: var(--bg2); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 10px 14px; display: none; align-items: center; gap: 10px; margin-bottom: 1rem; font-size: 13px; }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: #1D9E75; animation: pulse 1.2s infinite; flex-shrink: 0; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: var(--radius); font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 999; }
+  .toast.show { opacity: 1; }
+
+  /* Chart area */
+  .chart-wrap { position: relative; }
+
+  /* Summary legend */
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text2); margin-bottom: 10px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 2.5rem 1rem; color: var(--text2); font-size: 14px; }
+  .empty i { font-size: 36px; display: block; margin-bottom: 10px; color: var(--text3); }
+
+  /* History day block */
+  .day-block { margin-bottom: 20px; }
+  .day-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .day-label { font-size: 14px; font-weight: 500; }
+  .day-meta { font-size: 12px; color: var(--text2); }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .sidebar { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; padding: 1rem; border-right: none; border-bottom: 0.5px solid var(--border); }
+    .brand { display: none; }
+    .nav-section { display: none; }
+    .nav-item { flex: 1; justify-content: center; min-width: 60px; }
+    .nav-item span { display: none; }
+    .main { margin-left: 0; padding: 1rem; }
+    .user-profile { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ AUTH SCREEN ══ -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <span class="auth-icon">⏱️</span>
+    <div class="auth-title">My Time Tracker</div>
+    <div class="auth-sub">Track your time, understand your habits, and improve your productivity — all synced to your Google account.</div>
+    <div class="auth-features">
+      <div class="auth-feature"><i class="ti ti-cloud-upload"></i> Your data syncs across all devices</div>
+      <div class="auth-feature"><i class="ti ti-lock"></i> Stored privately in your Google Drive</div>
+      <div class="auth-feature"><i class="ti ti-chart-bar"></i> Personalised analysis and insights</div>
+      <div class="auth-feature"><i class="ti ti-history"></i> Full history, never lost</div>
+    </div>
+    <button class="btn-google" onclick="signInWithGoogle()">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
+        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+      </svg>
+      Continue with Google
+    </button>
+    <div id="auth-loading"><i class="ti ti-loader" style="animation:syncSpin 1s linear infinite"></i> Signing in…</div>
+    <div id="auth-error"></div>
+    <p class="auth-note">Your data is stored in a private app folder in your Google Drive. We never access other Drive files.</p>
+  </div>
+</div>
+
+<!-- ══ MAIN APP ══ -->
+<nav class="sidebar">
+  <div class="brand">My Time<span>Personal tracker</span></div>
+  <div class="nav-section">Track</div>
+  <button class="nav-item active" onclick="showPage('today')" id="nav-today">
+    <i class="ti ti-home"></i><span>Today</span>
+  </button>
+  <button class="nav-item" onclick="showPage('log')" id="nav-log">
+    <i class="ti ti-edit"></i><span>Log activity</span>
+  </button>
+  <button class="nav-item" onclick="showPage('mood')" id="nav-mood">
+    <i class="ti ti-heart"></i><span>Rate my day</span>
+  </button>
+  <div class="nav-section">Review</div>
+  <button class="nav-item" onclick="showPage('summary')" id="nav-summary">
+    <i class="ti ti-chart-bar"></i><span>Summary</span>
+  </button>
+  <button class="nav-item" onclick="showPage('history')" id="nav-history">
+    <i class="ti ti-clock"></i><span>History</span>
+  </button>
+
+  <div class="user-profile">
+    <div class="user-info">
+      <div class="user-avatar-fallback" id="user-avatar-fallback">?</div>
+      <div style="flex:1;min-width:0">
+        <div class="user-name" id="user-name">—</div>
+        <div class="user-email" id="user-email">—</div>
+      </div>
+    </div>
+    <button class="btn-signout" onclick="signOut()">
+      <i class="ti ti-logout"></i> Sign out
+    </button>
+  </div>
+</nav>
+
+<main class="main">
+
+  <!-- TODAY -->
+  <div id="page-today" class="page active">
+    <div class="page-header">
+      <div><div class="page-title">Today</div><div class="page-subtitle" id="today-date"></div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="showPage('mood')"><i class="ti ti-heart"></i> Rate my day</button>
+        <button class="btn btn-primary" onclick="showPage('log')"><i class="ti ti-plus"></i> Log activity</button>
+      </div>
+    </div>
+
+    <div class="running-banner" id="running-banner">
+      <div class="pulse"></div>
+      <span id="running-label">Tracking…</span>
+      <span id="running-timer" style="font-weight:500;margin-left:4px"></span>
+      <button class="btn btn-ghost btn-sm" onclick="stopRunning()" style="margin-left:auto">Stop</button>
+    </div>
+
+    <div class="metric-grid">
+      <div class="metric"><div class="metric-label">Hours logged</div><div class="metric-value" id="m-logged">0h</div></div>
+      <div class="metric"><div class="metric-label">Productivity score</div><div class="metric-value" id="m-score">—</div><div class="metric-sub">out of 100</div></div>
+      <div class="metric"><div class="metric-label">Activities</div><div class="metric-value" id="m-count">0</div></div>
+      <div class="metric"><div class="metric-label">Today's mood</div><div class="metric-value" id="m-mood" style="font-size:16px;margin-top:4px">—</div></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+      <div class="card" style="grid-column:1/-1">
+        <div class="card-title">Category breakdown</div>
+        <div id="cat-breakdown"></div>
+        <div class="chart-wrap" style="height:200px;margin-top:14px">
+          <canvas id="donutChart" role="img" aria-label="Donut chart of today's time by category">Time by category.</canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:0">
+      <div class="card-title">Timeline</div>
+      <div id="timeline-view"></div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div id="page-log" class="page">
+    <div class="page-header">
+      <div><div class="page-title">Log activity</div><div class="page-subtitle">Manually record what you did and when</div></div>
+    </div>
+
+    <div class="running-banner" id="running-banner-log">
+      <div class="pulse"></div>
+      <span id="running-label-log">Tracking…</span>
+      <span id="running-timer-log" style="font-weight:500;margin-left:4px"></span>
+      <button class="btn btn-ghost btn-sm" onclick="stopRunning()" style="margin-left:auto">Stop</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">New entry</div>
+      <div class="form-row"><label>Activity name *</label><input type="text" id="inp-name" placeholder="e.g. Morning run, Deep work session, Team call…"></div>
+      <div class="form-grid">
+        <div class="form-row"><label>Start time *</label><input type="time" id="inp-start"></div>
+        <div class="form-row"><label>End time *</label><input type="time" id="inp-end"></div>
+      </div>
+      <div class="form-row"><label>Category *</label>
+        <select id="inp-cat">
+          <option value="">Select a category…</option>
+          <option value="Productive">Productive</option>
+          <option value="Deep Work">Deep Work</option>
+          <option value="Learning">Learning</option>
+          <option value="Meetings">Meetings</option>
+          <option value="Routine">Routine</option>
+          <option value="Physical Activity">Physical Activity</option>
+          <option value="Socialisation">Socialisation</option>
+          <option value="Entertainment">Entertainment</option>
+          <option value="Not Productive">Not Productive</option>
+          <option value="Rest & Sleep">Rest & Sleep</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Notes (optional)</label><textarea id="inp-notes" rows="2" placeholder="Any details about this activity…"></textarea></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="logActivity()"><i class="ti ti-check"></i> Add entry</button>
+        <button class="btn btn-ghost" onclick="startLiveTimer()"><i class="ti ti-player-play"></i> Start live timer</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Today's entries</div>
+      <div id="log-entries"></div>
+    </div>
+  </div>
+
+  <!-- MOOD / RATE MY DAY -->
+  <div id="page-mood" class="page">
+    <div class="page-header">
+      <div><div class="page-title">Rate my day</div><div class="page-subtitle">Reflect on how today felt</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">How did today feel?</div>
+      <div class="form-row">
+        <label>Overall mood *</label>
+        <div class="mood-picker" id="mood-picker">
+          <button class="mood-btn" data-mood="Amazing" data-color="#1D9E75" onclick="selectMood(this)">Amazing</button>
+          <button class="mood-btn" data-mood="Good" data-color="#378ADD" onclick="selectMood(this)">Good</button>
+          <button class="mood-btn" data-mood="Okay" data-color="#BA7517" onclick="selectMood(this)">Okay</button>
+          <button class="mood-btn" data-mood="Tired" data-color="#888780" onclick="selectMood(this)">Tired</button>
+          <button class="mood-btn" data-mood="Stressed" data-color="#D85A30" onclick="selectMood(this)">Stressed</button>
+          <button class="mood-btn" data-mood="Rough" data-color="#E24B4A" onclick="selectMood(this)">Rough</button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label>Energy level</label>
+        <div class="mood-picker" id="energy-picker">
+          <button class="mood-btn" data-energy="High" data-color="#1D9E75" onclick="selectEnergy(this)">High energy</button>
+          <button class="mood-btn" data-energy="Medium" data-color="#BA7517" onclick="selectEnergy(this)">Medium</button>
+          <button class="mood-btn" data-energy="Low" data-color="#E24B4A" onclick="selectEnergy(this)">Low energy</button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label>What made this day notable?</label>
+        <textarea id="mood-highlight" rows="3" placeholder="A win, a challenge, something you're proud of, or just how it felt…"></textarea>
+      </div>
+
+      <div class="form-row">
+        <label>What would you do differently?</label>
+        <textarea id="mood-improve" rows="2" placeholder="One thing to change tomorrow…"></textarea>
+      </div>
+
+      <button class="btn btn-primary" onclick="saveMood()" style="width:100%;justify-content:center">
+        <i class="ti ti-check"></i> Save day rating
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Recent day ratings</div>
+      <div id="mood-history-list"></div>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div id="page-summary" class="page">
+    <div class="page-header">
+      <div><div class="page-title">Summary</div><div class="page-subtitle">How your time and mood trend over time</div></div>
+    </div>
+
+    <div class="period-tabs">
+      <button class="period-tab active" onclick="setPeriod('week',this)">This week</button>
+      <button class="period-tab" onclick="setPeriod('month',this)">This month</button>
+      <button class="period-tab" onclick="setPeriod('year',this)">This year</button>
+    </div>
+
+    <div class="metric-grid">
+      <div class="metric"><div class="metric-label">Total hours</div><div class="metric-value" id="s-total">—</div></div>
+      <div class="metric"><div class="metric-label">Avg productivity</div><div class="metric-value" id="s-score">—</div><div class="metric-sub">out of 100</div></div>
+      <div class="metric"><div class="metric-label">Average mood</div><div class="metric-value" id="s-mood" style="font-size:16px;margin-top:4px">—</div></div>
+      <div class="metric"><div class="metric-label">Days logged</div><div class="metric-value" id="s-days">0</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Productivity &amp; mood over time</div>
+      <div class="legend">
+        <span style="display:flex;align-items:center;gap:5px"><span class="legend-dot" style="background:#1D9E75"></span>Productivity score</span>
+        <span style="display:flex;align-items:center;gap:5px"><span class="legend-dot" style="background:#7F77DD;border-top:2px dashed #7F77DD;height:0;width:12px;background:none"></span>Mood score</span>
+      </div>
+      <div class="chart-wrap" style="height:180px"><canvas id="lineChart" role="img" aria-label="Line chart of daily productivity and mood">Trend over time.</canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Hours by category</div>
+      <div id="bar-wrap" class="chart-wrap" style="height:250px"><canvas id="barChart" role="img" aria-label="Bar chart of hours by category">Hours per category.</canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Category totals</div>
+      <div id="summary-cats"></div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="page-history" class="page">
+    <div class="page-header">
+      <div><div class="page-title">History</div><div class="page-subtitle">All your logged days</div></div>
+    </div>
+    <div class="card">
+      <div id="all-entries"></div>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+<div id="sync-status"><span class="sync-dot"></span><span id="sync-msg">Saving…</span></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+/* ════════════════════════════════════════════════════════════════
+   GOOGLE AUTH & DRIVE SYNC
+   ════════════════════════════════════════════════════════════════
+
+   HOW TO SET UP YOUR OWN GOOGLE CLIENT ID:
+   1. Go to https://console.cloud.google.com/
+   2. Create a project (or select existing)
+   3. Enable "Google Drive API"
+   4. Go to APIs & Services → Credentials → Create OAuth 2.0 Client ID
+   5. Application type: Web application
+   6. Add your domain to "Authorised JavaScript origins"
+      (e.g. https://yourdomain.com  or  http://localhost for local testing)
+   7. Copy the Client ID and replace GOOGLE_CLIENT_ID below
+
+   DATA STORAGE:
+   - Data is stored as a single JSON file in your Drive's
+     "appDataFolder" — a hidden, app-specific space only this
+     app can access. Users cannot see it in their Drive UI.
+   ════════════════════════════════════════════════════════════════ */
+
+const GOOGLE_CLIENT_ID = '599819881015-776u5rk7e35n10n4qf0thljt946pp81o.apps.googleusercontent.com';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const DRIVE_FILE_NAME = 'timetracker-data.json';
+const DRIVE_API = 'https://www.googleapis.com/drive/v3';
+const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
+
+let accessToken = null;
+let driveFileId = null;
+let currentUser = null;
+let syncTimer = null;
+
+/* ── Token client ── */
+let tokenClient;
+function initGoogleAuth() {
+  if (!window.google) { setTimeout(initGoogleAuth, 200); return; }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: `openid email profile ${DRIVE_SCOPE}`,
+    callback: handleTokenResponse,
+    error_callback: handleAuthError
+  });
+  // Try silent restore from sessionStorage
+  const saved = sessionStorage.getItem('tt_token');
+  const savedUser = sessionStorage.getItem('tt_user');
+  if (saved && savedUser) {
+    accessToken = saved;
+    currentUser = JSON.parse(savedUser);
+    onSignedIn();
+  }
+}
+
+function signInWithGoogle() {
+  document.getElementById('auth-loading').style.display = 'flex';
+  document.getElementById('auth-error').style.display = 'none';
+  if (!window.google) {
+    showAuthError('Google Sign-In script not loaded. Please check your internet connection.');
+    return;
+  }
+  if (GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com') {
+    showAuthError('⚙️ Setup required: Replace GOOGLE_CLIENT_ID in the script with your OAuth Client ID from Google Cloud Console. See the comments in the source for instructions.');
+    return;
+  }
+  tokenClient.requestAccessToken({ prompt: 'consent' });
+}
+
+async function handleTokenResponse(resp) {
+  document.getElementById('auth-loading').style.display = 'none';
+  if (resp.error) { handleAuthError(resp); return; }
+  accessToken = resp.access_token;
+  sessionStorage.setItem('tt_token', accessToken);
+  // Fetch user profile
+  try {
+    const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    currentUser = await r.json();
+    sessionStorage.setItem('tt_user', JSON.stringify(currentUser));
+    await onSignedIn();
+  } catch(e) {
+    showAuthError('Could not fetch user profile. Please try again.');
+  }
+}
+
+function handleAuthError(err) {
+  document.getElementById('auth-loading').style.display = 'none';
+  showAuthError('Sign-in failed: ' + (err.message || err.error || 'Unknown error. Please try again.'));
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+async function onSignedIn() {
+  // Update sidebar user info
+  document.getElementById('user-name').textContent = currentUser.name || 'User';
+  document.getElementById('user-email').textContent = currentUser.email || '';
+  const fallback = document.getElementById('user-avatar-fallback');
+  if (currentUser.picture) {
+    const img = document.createElement('img');
+    img.src = currentUser.picture;
+    img.className = 'user-avatar';
+    img.alt = currentUser.name;
+    img.onerror = () => {}; // keep fallback
+    fallback.replaceWith(img);
+  } else {
+    fallback.textContent = (currentUser.name||'U')[0].toUpperCase();
+  }
+  // Load data from Drive then show app
+  await loadFromDrive();
+  document.getElementById('auth-screen').classList.add('hidden');
+  initApp();
+}
+
+function signOut() {
+  if (window.google && accessToken) {
+    google.accounts.oauth2.revoke(accessToken, () => {});
+  }
+  accessToken = null; currentUser = null; driveFileId = null;
+  sessionStorage.removeItem('tt_token');
+  sessionStorage.removeItem('tt_user');
+  entries = []; moods = [];
+  document.getElementById('auth-screen').classList.remove('hidden');
+}
+
+/* ── Drive: load ── */
+async function loadFromDrive() {
+  showSyncStatus('Loading your data…');
+  try {
+    // Search for existing file
+    const search = await driveReq(`${DRIVE_API}/files?spaces=appDataFolder&q=name='${DRIVE_FILE_NAME}'&fields=files(id)`);
+    const files = search.files || [];
+    if (files.length > 0) {
+      driveFileId = files[0].id;
+      const content = await driveReq(`${DRIVE_API}/files/${driveFileId}?alt=media`);
+      if (content.entries) entries = content.entries;
+      if (content.moods) moods = content.moods;
+    }
+  } catch(e) {
+    console.warn('Could not load from Drive, starting fresh:', e);
+  }
+  hideSyncStatus();
+}
+
+/* ── Drive: save (debounced) ── */
+function save() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(saveToDrive, 1200);
+}
+
+async function saveToDrive() {
+  if (!accessToken) return;
+  showSyncStatus('Saving…');
+  const body = JSON.stringify({ entries, moods, lastSaved: new Date().toISOString() });
+  try {
+    if (driveFileId) {
+      await fetch(`${UPLOAD_API}/files/${driveFileId}?uploadType=media`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body
+      });
+    } else {
+      // Create new file
+      const meta = await driveReq(`${DRIVE_API}/files`, {
+        method: 'POST',
+        body: JSON.stringify({ name: DRIVE_FILE_NAME, parents: ['appDataFolder'] })
+      });
+      driveFileId = meta.id;
+      await fetch(`${UPLOAD_API}/files/${driveFileId}?uploadType=media`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body
+      });
+    }
+    showSyncStatus('Saved ✓', 1400);
+  } catch(e) {
+    console.error('Drive save error:', e);
+    showSyncStatus('Save failed — will retry', 2500);
+  }
+}
+
+async function driveReq(url, opts = {}) {
+  const resp = await fetch(url, {
+    ...opts,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      ...(opts.headers || {})
+    }
+  });
+  if (!resp.ok) throw new Error(`Drive API error ${resp.status}`);
+  return resp.json();
+}
+
+function showSyncStatus(msg, autohideMs) {
+  const el = document.getElementById('sync-status');
+  document.getElementById('sync-msg').textContent = msg;
+  el.classList.add('show');
+  if (autohideMs) setTimeout(() => el.classList.remove('show'), autohideMs);
+}
+function hideSyncStatus() {
+  document.getElementById('sync-status').classList.remove('show');
+}
+
+/* ════════════════════════════════════════════════════════════════
+   APP LOGIC
+   ════════════════════════════════════════════════════════════════ */
+
+const CAT_COLORS = {
+  'Productive':'#1D9E75','Deep Work':'#534AB7','Learning':'#185FA5',
+  'Meetings':'#BA7517','Routine':'#888780','Physical Activity':'#D85A30',
+  'Socialisation':'#D4537E','Entertainment':'#639922',
+  'Not Productive':'#E24B4A','Rest & Sleep':'#378ADD','Other':'#5F5E5A'
+};
+const MOOD_SCORE  = {'Amazing':100,'Good':80,'Okay':60,'Tired':45,'Stressed':35,'Rough':20};
+const MOOD_COLOR  = {'Amazing':'#1D9E75','Good':'#378ADD','Okay':'#BA7517','Tired':'#888780','Stressed':'#D85A30','Rough':'#E24B4A'};
+const CAT_WEIGHTS = {'Productive':90,'Deep Work':100,'Learning':85,'Meetings':60,'Routine':40,'Physical Activity':80,'Socialisation':65,'Entertainment':25,'Not Productive':5,'Rest & Sleep':50,'Other':40};
+
+let entries = [];
+let moods   = [];
+let running = null, runInterval = null;
+let donutInst = null, barInst = null, lineInst = null;
+let curPeriod = 'week';
+let selMood = '', selEnergy = '';
+
+/* ── Helpers ── */
+function toMin(t) { const [h,m] = t.split(':').map(Number); return h*60+m; }
+function dateStr(d) { return d.toISOString().slice(0,10); }
+function fmtDur(m) {
+  const h = Math.floor(m/60), mn = m%60;
+  return h > 0 ? (mn > 0 ? `${h}h ${mn}m` : `${h}h`) : `${mn}m`;
+}
+function hex2bg(hex, a=0.12) {
+  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function calcScore(es) {
+  if (!es.length) return null;
+  const t = es.reduce((s,e) => s+e.dur, 0);
+  if (!t) return null;
+  return Math.round(es.reduce((s,e) => s + (CAT_WEIGHTS[e.cat]||40)*e.dur, 0) / t);
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2400);
+}
+function syncRunningBanners() {
+  ['running-banner','running-banner-log'].forEach(id => {
+    const el = document.getElementById(id);
+    el.style.display = running ? 'flex' : 'none';
+  });
+  if (running) {
+    document.getElementById('running-label').textContent = 'Tracking: ' + running.name;
+    document.getElementById('running-label-log').textContent = 'Tracking: ' + running.name;
+  }
+}
+
+/* ── Navigation ── */
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  syncRunningBanners();
+  const renders = { today: renderToday, log: renderLogEntries, mood: () => { loadMoodForm(); renderMoodHistory(); }, summary: renderSummary, history: renderHistory };
+  if (renders[name]) renders[name]();
+}
+
+/* ── Mood ── */
+function selectMood(btn) {
+  document.querySelectorAll('#mood-picker .mood-btn').forEach(b => { b.classList.remove('selected'); b.style.cssText = ''; });
+  btn.classList.add('selected'); btn.style.background = btn.dataset.color; btn.style.color = '#fff'; btn.style.borderColor = btn.dataset.color;
+  selMood = btn.dataset.mood;
+}
+function selectEnergy(btn) {
+  document.querySelectorAll('#energy-picker .mood-btn').forEach(b => { b.classList.remove('selected'); b.style.cssText = ''; });
+  btn.classList.add('selected'); btn.style.background = btn.dataset.color; btn.style.color = '#fff'; btn.style.borderColor = btn.dataset.color;
+  selEnergy = btn.dataset.energy;
+}
+function saveMood() {
+  if (!selMood) { toast('Please pick a mood first'); return; }
+  const today = dateStr(new Date());
+  moods = moods.filter(m => m.date !== today);
+  moods.push({ date: today, mood: selMood, energy: selEnergy, highlight: document.getElementById('mood-highlight').value.trim(), improve: document.getElementById('mood-improve').value.trim() });
+  moods.sort((a,b) => b.date.localeCompare(a.date));
+  save(); renderMoodHistory(); renderToday(); toast('Day rating saved!');
+}
+function loadMoodForm() {
+  selMood = ''; selEnergy = '';
+  document.querySelectorAll('.mood-btn').forEach(b => { b.classList.remove('selected'); b.style.cssText = ''; });
+  document.getElementById('mood-highlight').value = '';
+  document.getElementById('mood-improve').value   = '';
+  const today = dateStr(new Date()), existing = moods.find(m => m.date === today);
+  if (!existing) return;
+  selMood = existing.mood; selEnergy = existing.energy || '';
+  document.getElementById('mood-highlight').value = existing.highlight || '';
+  document.getElementById('mood-improve').value   = existing.improve   || '';
+  document.querySelectorAll('#mood-picker .mood-btn').forEach(b => {
+    if (b.dataset.mood === existing.mood) { b.classList.add('selected'); b.style.background = b.dataset.color; b.style.color='#fff'; b.style.borderColor = b.dataset.color; }
+  });
+  document.querySelectorAll('#energy-picker .mood-btn').forEach(b => {
+    if (b.dataset.energy === existing.energy) { b.classList.add('selected'); b.style.background = b.dataset.color; b.style.color='#fff'; b.style.borderColor = b.dataset.color; }
+  });
+}
+function renderMoodHistory() {
+  const el = document.getElementById('mood-history-list');
+  if (!moods.length) { el.innerHTML = '<div class="empty"><i class="ti ti-heart"></i>No day ratings yet</div>'; return; }
+  el.innerHTML = moods.slice(0,21).map(m => {
+    const d = new Date(m.date), label = d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+    const col = MOOD_COLOR[m.mood]||'#888';
+    return `<div class="mood-strip">
+      <div style="width:10px;height:10px;border-radius:50%;background:${col};flex-shrink:0"></div>
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:500">${label}</div>
+        ${m.highlight ? `<div class="mood-note">${m.highlight}</div>` : ''}
+        ${m.improve   ? `<div style="font-size:12px;color:var(--text2)">Next time: ${m.improve}</div>` : ''}
+      </div>
+      <span class="cat-badge" style="background:${hex2bg(col)};color:${col}">${m.mood}${m.energy?' · '+m.energy:''}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ── Activity logging ── */
+function logActivity() {
+  const name  = document.getElementById('inp-name').value.trim();
+  const start = document.getElementById('inp-start').value;
+  const end   = document.getElementById('inp-end').value;
+  const cat   = document.getElementById('inp-cat').value;
+  const notes = document.getElementById('inp-notes').value.trim();
+  if (!name||!start||!end||!cat) { toast('Please fill in all required fields'); return; }
+  if (toMin(end) <= toMin(start))  { toast('End time must be after start time'); return; }
+  entries.push({ id: Date.now(), date: dateStr(new Date()), name, start, end, cat, notes, dur: toMin(end)-toMin(start) });
+  entries.sort((a,b) => a.date === b.date ? toMin(a.start)-toMin(b.start) : a.date.localeCompare(b.date));
+  save();
+  document.getElementById('inp-name').value  = '';
+  document.getElementById('inp-notes').value = '';
+  renderLogEntries(); toast('Activity logged!');
+}
+function deleteEntry(id) {
+  entries = entries.filter(e => e.id !== id); save();
+  renderLogEntries(); renderToday();
+}
+function renderLogEntries() {
+  const today = dateStr(new Date());
+  const es = entries.filter(e => e.date === today).sort((a,b) => toMin(a.start)-toMin(b.start));
+  const el = document.getElementById('log-entries');
+  if (!es.length) { el.innerHTML = '<div class="empty"><i class="ti ti-edit"></i>No entries yet today</div>'; return; }
+  el.innerHTML = es.map(e => `
+    <div class="log-item">
+      <div class="log-dot" style="background:${CAT_COLORS[e.cat]||'#888'}"></div>
+      <div class="log-body">
+        <div class="log-name">${e.name}</div>
+        <div class="log-meta">${e.start}–${e.end} ·
+          <span class="cat-badge" style="background:${hex2bg(CAT_COLORS[e.cat])};color:${CAT_COLORS[e.cat]}">${e.cat}</span>
+        </div>
+        ${e.notes ? `<div class="log-meta" style="margin-top:2px">${e.notes}</div>` : ''}
+      </div>
+      <span class="log-dur">${fmtDur(e.dur)}</span>
+      <button class="del-btn" onclick="deleteEntry(${e.id})" aria-label="Delete entry"><i class="ti ti-trash"></i></button>
+    </div>`).join('');
+}
+
+/* ── Live timer ── */
+function startLiveTimer() {
+  const name = document.getElementById('inp-name').value.trim();
+  const cat  = document.getElementById('inp-cat').value;
+  if (!name||!cat)  { toast('Enter name and category first'); return; }
+  if (running)      { toast('Stop the current timer first'); return; }
+  const now = new Date(), hh = String(now.getHours()).padStart(2,'0'), mm = String(now.getMinutes()).padStart(2,'0');
+  running = { name, cat, start: `${hh}:${mm}`, startTime: Date.now() };
+  syncRunningBanners();
+  runInterval = setInterval(() => {
+    const e = Math.floor((Date.now()-running.startTime)/1000);
+    const t = `${Math.floor(e/60)}:${String(e%60).padStart(2,'0')}`;
+    document.getElementById('running-timer').textContent = t;
+    document.getElementById('running-timer-log').textContent = t;
+  }, 1000);
+  toast('Timer started!');
+}
+function stopRunning() {
+  if (!running) return; clearInterval(runInterval);
+  const now = new Date(), hh = String(now.getHours()).padStart(2,'0'), mm = String(now.getMinutes()).padStart(2,'0');
+  const endT = `${hh}:${mm}`;
+  if (toMin(endT) > toMin(running.start)) {
+    entries.push({ id: Date.now(), date: dateStr(new Date()), name: running.name, start: running.start, end: endT, cat: running.cat, notes: '', dur: toMin(endT)-toMin(running.start) });
+    entries.sort((a,b) => a.date===b.date ? toMin(a.start)-toMin(b.start) : a.date.localeCompare(b.date));
+    save(); toast('Activity saved!');
+  }
+  running = null; syncRunningBanners(); renderToday(); renderLogEntries();
+}
+
+/* ── Today page ── */
+function renderToday() {
+  const today = dateStr(new Date());
+  const es    = entries.filter(e => e.date === today);
+  const total = es.reduce((s,e) => s+e.dur, 0);
+  const score = calcScore(es);
+  const moodEntry = moods.find(m => m.date === today);
+
+  document.getElementById('m-logged').textContent = fmtDur(total) || '0m';
+  document.getElementById('m-score').textContent  = score !== null ? score : '—';
+  document.getElementById('m-count').textContent  = es.length;
+  const moodEl = document.getElementById('m-mood');
+  if (moodEntry) { moodEl.textContent = moodEntry.mood; moodEl.style.color = MOOD_COLOR[moodEntry.mood]||''; }
+  else           { moodEl.textContent = '—'; moodEl.style.color = ''; }
+
+  const catTotals = {};
+  es.forEach(e => { catTotals[e.cat] = (catTotals[e.cat]||0) + e.dur; });
+  const sorted = Object.entries(catTotals).sort((a,b) => b[1]-a[1]);
+  const bd = document.getElementById('cat-breakdown');
+  if (!sorted.length) { bd.innerHTML = '<div class="empty" style="padding:1rem 0">No activities logged yet</div>'; }
+  else { bd.innerHTML = sorted.map(([cat,min]) => `
+    <div class="cat-row">
+      <div style="width:9px;height:9px;border-radius:50%;background:${CAT_COLORS[cat]};flex-shrink:0"></div>
+      <div class="cat-name">${cat}</div>
+      <div style="flex:1;margin:0 10px"><div class="progress-bar"><div class="progress-fill" style="width:${Math.round(min/total*100)}%;background:${CAT_COLORS[cat]}"></div></div></div>
+      <div class="cat-hrs">${fmtDur(min)}</div>
+      <div class="cat-pct">${Math.round(min/total*100)}%</div>
+    </div>`).join(''); }
+
+  if (donutInst) { donutInst.destroy(); donutInst = null; }
+  if (sorted.length) {
+    donutInst = new Chart(document.getElementById('donutChart'), {
+      type: 'doughnut',
+      data: { labels: sorted.map(x=>x[0]), datasets: [{ data: sorted.map(x=>x[1]), backgroundColor: sorted.map(x=>CAT_COLORS[x[0]]||'#888'), borderWidth: 2, borderColor: 'transparent' }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + fmtDur(c.raw) } } } }
+    });
+  }
+
+  const tl = document.getElementById('timeline-view');
+  const tlEs = [...es].sort((a,b) => toMin(a.start)-toMin(b.start));
+  if (!tlEs.length) { tl.innerHTML = '<div class="empty" style="padding:1rem 0">Your timeline appears here as you log activities</div>'; }
+  else { tl.innerHTML = tlEs.map(e => `
+    <div class="tl-item">
+      <div class="tl-dot" style="background:${CAT_COLORS[e.cat]||'#888'}"></div>
+      <div class="tl-time">${e.start}–${e.end}</div>
+      <div class="tl-label">${e.name}</div>
+      <div style="font-size:12px;margin-top:2px">
+        <span class="cat-badge" style="background:${hex2bg(CAT_COLORS[e.cat])};color:${CAT_COLORS[e.cat]}">${e.cat}</span> · ${fmtDur(e.dur)}
+      </div>
+    </div>`).join(''); }
+}
+
+/* ── Summary ── */
+function getDateRange(period) {
+  const now = new Date(), end = dateStr(now);
+  let start;
+  if (period === 'week')  { const d = new Date(now); d.setDate(d.getDate()-6); start = dateStr(d); }
+  else if (period === 'month') { const d = new Date(now); d.setDate(1); start = dateStr(d); }
+  else { start = new Date(now).getFullYear() + '-01-01'; }
+  return { start, end };
+}
+function setPeriod(p, btn) {
+  curPeriod = p;
+  document.querySelectorAll('.period-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active'); renderSummary();
+}
+function renderSummary() {
+  const { start, end } = getDateRange(curPeriod);
+  const es = entries.filter(e => e.date >= start && e.date <= end);
+  const ms = moods.filter(m => m.date >= start && m.date <= end);
+  const totalMin = es.reduce((s,e) => s+e.dur, 0);
+  document.getElementById('s-total').textContent = fmtDur(totalMin) || '0h';
+
+  const byDay = {};
+  es.forEach(e => { if (!byDay[e.date]) byDay[e.date] = []; byDay[e.date].push(e); });
+  const days = Object.keys(byDay);
+  document.getElementById('s-days').textContent = days.length;
+
+  const scores = days.map(d => calcScore(byDay[d])||0);
+  const avg = scores.length ? Math.round(scores.reduce((a,b)=>a+b,0)/scores.length) : null;
+  document.getElementById('s-score').textContent = avg !== null ? avg : '—';
+
+  const moodScores = ms.map(m => MOOD_SCORE[m.mood]||0);
+  const avgMood = moodScores.length ? Math.round(moodScores.reduce((a,b)=>a+b,0)/moodScores.length) : null;
+  const moodEl = document.getElementById('s-mood');
+  if (avgMood !== null) {
+    const closest = Object.entries(MOOD_SCORE).reduce((a,b) => Math.abs(b[1]-avgMood) < Math.abs(a[1]-avgMood) ? b : a);
+    moodEl.textContent = closest[0]; moodEl.style.color = MOOD_COLOR[closest[0]]||'';
+  } else { moodEl.textContent = '—'; moodEl.style.color = ''; }
+
+  const allDates = []; const cur = new Date(start); const endD = new Date(end);
+  while (cur <= endD) { allDates.push(dateStr(new Date(cur))); cur.setDate(cur.getDate()+1); }
+  const step = curPeriod === 'year' ? Math.ceil(allDates.length/52) : 1;
+  const sampled = allDates.filter((_,i) => i%step===0);
+  const llabels = sampled.map(d => new Date(d).toLocaleDateString(undefined,{month:'short',day:'numeric'}));
+  const prodData = sampled.map(d => { const de = byDay[d]||[]; return calcScore(de); });
+  const moodData = sampled.map(d => { const m = ms.find(x=>x.date===d); return m ? MOOD_SCORE[m.mood] : null; });
+
+  if (lineInst) { lineInst.destroy(); lineInst = null; }
+  lineInst = new Chart(document.getElementById('lineChart'), {
+    type: 'line',
+    data: { labels: llabels, datasets: [
+      { label:'Productivity', data: prodData, borderColor:'#1D9E75', backgroundColor:'rgba(29,158,117,0.07)', fill:true, tension:.35, pointRadius:2, pointBackgroundColor:'#1D9E75', spanGaps:true },
+      { label:'Mood', data: moodData, borderColor:'#7F77DD', borderDash:[4,3], backgroundColor:'transparent', tension:.35, pointRadius:2, pointBackgroundColor:'#7F77DD', spanGaps:true }
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} }, scales:{ y:{min:0,max:100,grid:{color:'rgba(128,128,128,0.08)'},ticks:{color:'#888'}}, x:{grid:{display:false},ticks:{color:'#888',maxTicksLimit:8,maxRotation:0}} } }
+  });
+
+  const catTotals = {};
+  es.forEach(e => { catTotals[e.cat] = (catTotals[e.cat]||0) + e.dur; });
+  const catSorted = Object.entries(catTotals).sort((a,b) => b[1]-a[1]);
+  if (barInst) { barInst.destroy(); barInst = null; }
+  if (catSorted.length) {
+    document.getElementById('bar-wrap').style.height = Math.max(180, catSorted.length*44+60) + 'px';
+    barInst = new Chart(document.getElementById('barChart'), {
+      type: 'bar',
+      data: { labels: catSorted.map(x=>x[0]), datasets: [{ data: catSorted.map(x=>parseFloat((x[1]/60).toFixed(1))), backgroundColor: catSorted.map(x=>CAT_COLORS[x[0]]||'#888'), borderRadius:4, barPercentage:.6 }] },
+      options: { indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw}h`}}}, scales:{ x:{grid:{color:'rgba(128,128,128,0.08)'},ticks:{color:'#888',callback:v=>v+'h'}}, y:{grid:{display:false},ticks:{color:'#888'}} } }
+    });
+  }
+
+  const sc = document.getElementById('summary-cats');
+  if (!catSorted.length) { sc.innerHTML = '<div class="empty">No activity data for this period</div>'; }
+  else { sc.innerHTML = catSorted.map(([cat,min]) => `
+    <div class="cat-row">
+      <div style="width:9px;height:9px;border-radius:50%;background:${CAT_COLORS[cat]};flex-shrink:0"></div>
+      <div class="cat-name">${cat}</div>
+      <div class="cat-hrs">${fmtDur(min)}</div>
+      <div class="cat-pct">${Math.round(min/totalMin*100)}%</div>
+    </div>`).join(''); }
+}
+
+/* ── History ── */
+function renderHistory() {
+  const el = document.getElementById('all-entries');
+  if (!entries.length && !moods.length) { el.innerHTML = '<div class="empty"><i class="ti ti-clock"></i>Nothing logged yet</div>'; return; }
+  const allDates = [...new Set([...entries.map(e=>e.date), ...moods.map(m=>m.date)])].sort((a,b)=>b.localeCompare(a));
+  el.innerHTML = allDates.map(d => {
+    const de = entries.filter(e=>e.date===d).sort((a,b)=>toMin(a.start)-toMin(b.start));
+    const dm = moods.find(m=>m.date===d);
+    const tot = de.reduce((s,e)=>s+e.dur,0), sc = calcScore(de);
+    const label = new Date(d).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+    return `<div class="day-block">
+      <div class="day-header">
+        <span class="day-label">${label}</span>
+        ${tot ? `<span class="day-meta">${fmtDur(tot)} · Score ${sc||'—'}</span>` : ''}
+        ${dm ? `<span class="cat-badge" style="background:${hex2bg(MOOD_COLOR[dm.mood])};color:${MOOD_COLOR[dm.mood]}">${dm.mood}${dm.energy?' · '+dm.energy:''}</span>` : ''}
+      </div>
+      ${dm&&dm.highlight ? `<div class="mood-note" style="margin-bottom:10px">${dm.highlight}</div>` : ''}
+      ${de.map(e=>`
+        <div class="log-item">
+          <div class="log-dot" style="background:${CAT_COLORS[e.cat]||'#888'}"></div>
+          <div class="log-body">
+            <div class="log-name" style="font-size:13px">${e.name}</div>
+            <div class="log-meta">${e.start}–${e.end} · <span class="cat-badge" style="background:${hex2bg(CAT_COLORS[e.cat])};color:${CAT_COLORS[e.cat]}">${e.cat}</span></div>
+          </div>
+          <span class="log-dur">${fmtDur(e.dur)}</span>
+          <button class="del-btn" onclick="deleteEntry(${e.id})" aria-label="Delete"><i class="ti ti-trash"></i></button>
+        </div>`).join('')}
+    </div>`;
+  }).join('');
+}
+
+/* ── Init ── */
+function initApp() {
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const nowT = new Date();
+  document.getElementById('inp-start').value = `${String(nowT.getHours()).padStart(2,'0')}:${String(nowT.getMinutes()).padStart(2,'0')}`;
+  renderToday();
+}
+
+// Bootstrap Google Auth on load
+window.addEventListener('load', initGoogleAuth);
+</script>
+</body>
+</html>
